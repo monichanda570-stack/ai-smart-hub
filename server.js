@@ -216,7 +216,7 @@ app.post("/api/chat", authRequired, apiLimiter, async (req, res) => {
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: e.message || "উত্তর তৈরি করা যায়নি।" });
-  }}
+  })
 });
 
 app.listen(PORT, "0.0.0.0", () => {
