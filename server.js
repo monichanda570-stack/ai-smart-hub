@@ -97,25 +97,15 @@ function systemPrompt(mode) {
 async function generateText({ provider, model, mode, message, history }) {
   const instructions = systemPrompt(mode);
   const cleanHistory = history.slice(-12).map(m => ({ role: m.role, content: m.content.slice(0, 6000) }));
-  if (provider === "openai") {
-    if (!openai) throw new Error("OpenAI API Key সেট করা হয়নি।");
-    const response = await openai.responses.create({
-      model: model || process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini",
-      instructions,
-      input: [...cleanHistory, { role: "user", content: message }],
-      max_output_tokens: 2500
-    });
-    return response.output_text || "দুঃখিত, কোনো উত্তর পাওয়া যায়নি।";
-  }
   if (provider === "gemini") {
     const key = process.env.GEMINI_API_KEY;
     if (!key) throw new Error("Gemini API Key সেট করা হয়নি।");
-    const modelName = model || process.env.GEMINI_CHAT_MODEL || "gemini-2.5-flash";
+ const modelName = model || process.env.GEMINI_CHAT_MODEL || "gemini-2.5-flash";
     const contents = [...cleanHistory, { role: "user", content: message }].map(m => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.content }]
+  role: m.role === "assistant" ? "model" : "user",
+  parts: [{ text: m.content }]
     }));
-    const response = await fetch(`https://googleapis.com{modelName}:generateContent?key=${key}`, {
+       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${key}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -128,7 +118,9 @@ async function generateText({ provider, model, mode, message, history }) {
       console.error("Gemini API error:", response.status, payload?.error?.message);
       throw new Error("Gemini API অনুরোধ ব্যর্থ হয়েছে। API key ও model পরীক্ষা করুন।");
     }
-   return payload.candidates.at(0).content.parts.at(0).text || "দুঃখিত, কোনো উত্তর পাওয়া যায়নি।";
+    return payload?.candidates?.[0]?.content?.parts?.[0]?.text || "দুঃখিত, কোনো উত্তর পাওয়া যায়নি।";
+  }
+
 
   throw new Error("অজানা AI provider।");
 }
