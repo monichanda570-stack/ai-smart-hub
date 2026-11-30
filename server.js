@@ -20,6 +20,7 @@ if (!fs.existsSync(dataDir)) {
 }
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT || 3000);
 const JWT_SECRET = process.env.JWT_SECRET || "";
 const isProd = process.env.NODE_ENV === "production";
@@ -100,7 +101,7 @@ async function generateText({ provider, model, mode, message, history }) {
   if (provider === "gemini") {
     const key = process.env.GEMINI_API_KEY;
     if (!key) throw new Error("Gemini API Key সেট করা হয়নি।");
- const modelName = model || process.env.GEMINI_CHAT_MODEL || "gemini-2.5-flash";
+ const modelName = model || process.env.GEMINI_CHAT_MODEL || "gemini-3.8-flash";
     const contents = [...cleanHistory, { role: "user", content: message }].map(m => ({
   role: m.role === "assistant" ? "model" : "user",
   parts: [{ text: m.content }]
