@@ -217,7 +217,7 @@ app.post("/api/chat", authRequired, apiLimiter, async (req, res) => {
     console.error(e);
     res.status(500).json({ error: e.message || "উত্তর তৈরি করা যায়নি।" });
  }   
-
+});
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`AI Smart Hub running on port ${PORT}`);
