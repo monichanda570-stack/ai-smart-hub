@@ -205,7 +205,7 @@ app.post("/api/chat", authRequired, apiLimiter, async (req, res) => {
     conv.updatedAt = new Date().toISOString();
     usage.chats += 1;
     await writeDb();
-    res.json({ reply, conversation: conv, usage });
+    res.json({ answer: reply, reply, conversationId: conv.id, conversation: conv, usage });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: e.message || "উত্তর তৈরি করা যায়নি।" });
