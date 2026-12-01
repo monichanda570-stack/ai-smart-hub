@@ -6,38 +6,50 @@ import cookieParser from "cookie-parser";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import OpenAI from "openai";
-import { Low } from "lowdb";
-import { JSONFile } from "lowdb/node";
+import { MongoClient } from "mongodb";
 import { randomUUID } from "node:crypto";
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dataDir = path.join(__dirname, "data");
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
-}
-
 const app = express();
-app.set('trust proxy', 1);
+app.set("trust proxy", 1);
 const PORT = Number(process.env.PORT || 3000);
 const JWT_SECRET = process.env.JWT_SECRET || "";
 const isProd = process.env.NODE_ENV === "production";
 const CHAT_LIMIT = Math.max(1, Number(process.env.DAILY_CHAT_LIMIT || 25));
 const IMAGE_LIMIT = Math.max(0, Number(process.env.DAILY_IMAGE_LIMIT || 2));
-
 if (JWT_SECRET.length < 32) {
   console.error("SECURITY ERROR: Set JWT_SECRET in .env to a random secret at least 32 characters long.");
   process.exit(1);
 }
-
-const adapter = new JSONFile(path.join(dataDir, "db.json"));
-const db = new Low(adapter, { users: [], conversations: [], usage: [] });
+const defaultData = { users: [], conversations: [], usage: [] };
+let stateCollection = null;
+if (process.env.MONGODB_URI) {
+  const client = new MongoClient(process.env.MONGODB_URI);
+  await client.connect();
+  stateCollection = client.db("ai_smart_hub").collection("app_state");
+  console.log("MongoDB-এর সাথে সফলভাবে যুক্ত হয়েছে!");
+} else {
+  console.warn("MONGODB_URI পাওয়া যায়নি, সাময়িক মেমোরি ব্যবহৃত হচ্ছে।");
+}
+const db = {
+  data: structuredClone(defaultData),
+  async read() {
+    if (!stateCollection) return;
+    const doc = await stateCollection.findOne({ _id: "main_db" });
+    this.data = doc?.data ? { ...structuredClone(defaultData), ...doc.data } : structuredClone(defaultData);
+  },
+  async write() {
+    if (!stateCollection) return;
+    await stateCollection.updateOne(
+      { _id: "main_db" },
+      { $set: { data: this.data } },
+      { upsert: true }
+    );
+  }
+};
 await db.read();
-db.data ||= { users: [], conversations: [], usage: [] };
 await db.write();
-
 const openai = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
 
 app.use(helmet({ contentSecurityPolicy: false }));
