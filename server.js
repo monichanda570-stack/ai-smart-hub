@@ -101,7 +101,7 @@ async function generateText({ provider, model, mode, message, history }) {
   if (provider === "gemini") {
     const key = process.env.GEMINI_API_KEY;
     if (!key) throw new Error("Gemini API Key সেট করা হয়নি।");
- const modelName = "gemini-3.8-flash";
+ const modelName = "gemini-3.5-flash-lite";
     const contents = [...cleanHistory, { role: "user", content: message }].map(m => ({
   role: m.role === "assistant" ? "model" : "user",
   parts: [{ text: m.content }]
