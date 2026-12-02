@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Turbo Road 3D — Car Racing</title>
+<style>
+:root{--cyan:#35e0ff;--gold:#ffd54a;--panel:rgba(4,12,28,.78)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08111e;font-family:system-ui,"Noto Sans Bengali",sans-serif;color:#fff}
+#game{position:fixed;inset:0}canvas{display:block}
+.hud{position:fixed;inset:0;pointer-events:none;padding:14px;display:flex;flex-direction:column;justify-content:space-between}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.pill{background:var(--panel);border:1px solid #ffffff26;border-radius:14px;padding:9px 13px;backdrop-filter:blur(8px);box-shadow:0 6px 22px #0005}
+.brand{font-weight:900;letter-spacing:1px;color:var(--cyan);font-size:clamp(14px,3vw,20px)}
+.stats{display:flex;gap:8px;text-align:center}.stat small{display:block;color:#b8c7dc;font-size:10px}.stat b{font-size:18px}
+.bottom{display:flex;justify-content:space-between;align-items:end;gap:10px}
+.hint{font-size:12px;color:#d8e5f5;max-width:48%;line-height:1.45}
+.controls{display:flex;gap:12px;pointer-events:auto}
+.ctrl{width:66px;height:62px;border:1px solid #ffffff55;border-radius:18px;background:#07172bd9;color:white;font-size:27px;font-weight:800;box-shadow:0 5px 0 #0008;touch-action:none}
+.ctrl:active{transform:translateY(3px);box-shadow:0 2px 0 #0008;background:#087c9a}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#031020aa,#020711d9);padding:20px}
+.dialog{width:min(430px,100%);text-align:center;padding:27px 22px;border:1px solid #6ceaff66;border-radius:24px;background:linear-gradient(145deg,#102a49f2,#071324f5);box-shadow:0 20px 70px #000a}
+.dialog h1{margin:0 0 8px;font-size:clamp(28px,7vw,42px);color:var(--cyan);text-shadow:0 0 20px #00cfff55}
+.dialog p{color:#d4e2f3;line-height:1.6;margin:8px 0 18px}
+.primary{border:0;border-radius:14px;padding:13px 24px;background:linear-gradient(90deg,#00b8df,#477cff);color:#fff;font-size:17px;font-weight:800;cursor:pointer}
+.sub{font-size:12px!important;color:#9fb3cb!important;margin-top:14px!important}
+#toast{position:fixed;top:26%;left:50%;transform:translate(-50%,-50%);font-size:24px;font-weight:900;color:var(--gold);text-shadow:0 3px 8px #000;pointer-events:none;opacity:0;transition:opacity .2s}
+@media(min-width:800px){.ctrl{width:76px;height:70px}.hint{font-size:14px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div class="hud">
+ <div class="top">
+  <div class="pill"><div class="brand">🏁 TURBO ROAD 3D</div><small>ENDLESS HIGHWAY</small></div>
+  <div class="stats">
+   <div class="pill stat"><small>SCORE</small><b id="score">0</b></div>
+   <div class="pill stat"><small>COINS</small><b id="coins">0</b></div>
+   <div class="pill stat"><small>SPEED</small><b id="speed">0</b></div>
+  </div>
+ </div>
+ <div class="bottom">
+  <div class="pill hint">কিবোর্ড: ← → / A D<br>মোবাইল: নিচের বোতাম চাপুন</div>
+  <div class="controls">
+   <button class="ctrl" id="left" aria-label="বামে">◀</button>
+   <button class="ctrl" id="right" aria-label="ডানে">▶</button>
+  </div>
+ </div>
+</div>
+<div id="toast">+10 COINS</div>
+<div class="overlay" id="start">
+ <div class="dialog">
+  <h1> TURBO ROAD 3D </h1>
+  <p>হাইওয়েতে গাড়ি চালাও, অন্য গাড়িকে এড়িয়ে চলো এবং কয়েন সংগ্রহ করো। যত দূর যেতে পারবে, স্কোর তত বাড়বে!</p>
+  <button class="primary" id="play">▶ গেম শুরু করুন</button>
+  <p class="sub">ফ্রি ব্রাউজার গেম • মোবাইল ও কম্পিউটারে খেলার উপযোগী</p>
+ </div>
+</div>
+<div class="overlay" id="over" style="display:none">
+ <div class="dialog">
+  <h1>GAME OVER</h1>
+  <p>তোমার স্কোর: <b id="finalScore">0</b><br>সংগৃহীত কয়েন: <b id="finalCoins">0</b><br>সেরা স্কোর: <b id="best">0</b></p>
+  <button class="primary" id="again">আবার খেলুন ↻</button>
+  <p class="sub">বন্ধুদের সঙ্গে গেমের লিংক শেয়ার করো!</p>
+ </div>
+</div>
+
+<!-- Adsterra: এখানে নিজের Adsterra dashboard থেকে পাওয়া আসল ad code বসাতে হবে।
+     অনুমোদন ও ad unit তৈরি না করে কোনো কাল্পনিক publisher code ব্যবহার করবেন না। -->
+<!-- ADSTERRA BANNER CODE START -->
+<div id="adsterra-banner" style="position:fixed;left:0;right:0;bottom:0;z-index:5;text-align:center;pointer-events:auto"></div>
+<!-- ADSTERRA BANNER CODE END -->
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const mount=document.getElementById('game');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x8cc9e8);
+scene.fog=new THREE.Fog(0x8cc9e8,38,145);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,250);
+camera.position.set(0,6.3,11.8); camera.lookAt(0,0,-9);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdff5ff,0x426047,2.0));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-5,12,7);sun.castShadow=true;scene.add(sun);
+
+const mat=(color,roughness=.7,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const roadMat=mat(0x303844),lineMat=mat(0xffffff),grassMat=mat(0x39834a),dark=mat(0x10151d);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(11,220),roadMat);road.rotation.x=-Math.PI/2;road.position.z=-85;road.receiveShadow=true;scene.add(road);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,240),grassMat);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.08,-85);ground.receiveShadow=true;scene.add(ground);
+for(const x of [-5.55,5.55]){const edge=new THREE.Mesh(new THREE.BoxGeometry(.13,.035,220),lineMat);edge.position.set(x,.025,-85);scene.add(edge)}
+const dashes=[];
+for(let z=8;z>-190;z-=10)for(const x of [-1.83,1.83]){const m=new THREE.Mesh(new THREE.BoxGeometry(.12,.025,4.5),lineMat);m.position.set(x,.03,z);scene.add(m);dashes.push(m)}
+// roadside trees
+const trees=[];
+function makeTree(x,z){
+ const g=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.2,1.5,7),mat(0x68452c));trunk.position.y=.75;g.add(trunk);
+ const crown=new THREE.Mesh(new THREE.ConeGeometry(.95,2.5,8),mat([0x176b43,0x247d48,0x2d7040][Math.floor(Math.random()*3)]));crown.position.y=2.35;g.add(crown);g.position.set(x,0,z);scene.add(g);trees.push(g);
+}
+for(let z=10;z>-180;z-=13){makeTree(-8-Math.random()*2,z);makeTree(8+Math.random()*2,z-5)}
+function makeCar(color=0xe53935){
+ const g=new THREE.Group(),body=mat(color,.32,.25),glass=mat(0x9ed9ed,.18,.25),tire=mat(0x101116);
+ const base=new THREE.Mesh(new THREE.BoxGeometry(1.55,.48,2.65),body);base.position.y=.65;base.castShadow=true;g.add(base);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.12,.62,1.35),glass);cabin.position.set(0,1.17,-.15);cabin.castShadow=true;g.add(cabin);
+ const hood=new THREE.Mesh(new THREE.BoxGeometry(1.35,.16,.65),body);hood.position.set(0,.91,-.91);g.add(hood);
+ for(const x of [-.78,.78])for(const z of [-.85,.85]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.29,.29,.18,12),tire);w.rotation.z=Math.PI/2;w.position.set(x,.38,z);g.add(w)}
+ for(const x of [-.48,.48]){const lamp=new THREE.Mesh(new THREE.BoxGeometry(.25,.12,.05),mat(0xfff2b2));lamp.position.set(x,.7,-1.34);g.add(lamp)}
+ return g;
+}
+const player=makeCar(0x08a9e8);player.position.set(0,0,5);scene.add(player);
+const traffic=[],coinMeshes=[];
+const coinMat=new THREE.MeshStandardMaterial({color:0xffc928,metalness:.8,roughness:.22,emissive:0x6b3900});
+function spawnTraffic(){const lanes=[-3.65,0,3.65],lane=lanes[Math.floor(Math.random()*3)];const c=makeCar([0xe53935,0xf5a623,0x8e44ad,0xeceff1,0x23a66f][Math.floor(Math.random()*5)]);c.position.set(lane,0,-100-Math.random()*35);scene.add(c);traffic.push(c)}
+function spawnCoin(){const c=new THREE.Mesh(new THREE.TorusGeometry(.43,.13,10,20),coinMat);c.position.set([-3.65,0,3.65][Math.floor(Math.random()*3)],1.25,-110-Math.random()*30);scene.add(c);coinMeshes.push(c)}
+let running=false,lane=1,score=0,coins=0,speed=30,elapsed=0,spawnTimer=0,coinTimer=0,best=Number(localStorage.getItem('turboBest')||0);
+const $=id=>document.getElementById(id);
+function move(dir){if(!running)return;lane=Math.max(0,Math.min(2,lane+dir))}
+$('left').addEventListener('pointerdown',e=>{e.preventDefault();move(-1)});
+$('right').addEventListener('pointerdown',e=>{e.preventDefault();move(1)});
+addEventListener('keydown',e=>{if(['ArrowLeft','a','A'].includes(e.key))move(-1);if(['ArrowRight','d','D'].includes(e.key))move(1)});
+function start(){score=0;coins=0;speed=30;elapsed=0;spawnTimer=0;coinTimer=0;lane=1;player.position.x=0;
+ for(const a of [...traffic,...coinMeshes])scene.remove(a);traffic.length=0;coinMeshes.length=0;
+ $('score').textContent='0';$('coins').textContent='0';$('speed').textContent='30';$('start').style.display='none';$('over').style.display='none';running=true;last=performance.now()}
+$('play').onclick=start;$('again').onclick=start;
+function end(){running=false;best=Math.max(best,Math.floor(score));localStorage.setItem('turboBest',best);$('finalScore').textContent=Math.floor(score);$('finalCoins').textContent=coins;$('best').textContent=best;$('over').style.display='grid'}
+let last=performance.now(),toastTimer=0;
+function toast(){const t=$('toast');t.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.opacity=0,650)}
+function animate(now){
+ requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;
+ if(running){
+  elapsed+=dt;speed=Math.min(68,30+elapsed*.48);score+=dt*speed*.55;
+  $('score').textContent=Math.floor(score);$('speed').textContent=Math.floor(speed);
+  player.position.x=THREE.MathUtils.damp(player.position.x,[-3.65,0,3.65][lane],12,dt);
+  player.rotation.z=THREE.MathUtils.damp(player.rotation.z,(player.position.x-[-3.65,0,3.65][lane])*.08,9,dt);
+  spawnTimer+=dt;coinTimer+=dt;
+  if(spawnTimer>Math.max(.62,1.45-elapsed*.008)){spawnTraffic();spawnTimer=0}
+  if(coinTimer>1.7){spawnCoin();coinTimer=0}
+  for(const d of dashes){d.position.z+=speed*dt;if(d.position.z>12)d.position.z-=200}
+  for(const t of trees){t.position.z+=speed*dt;if(t.position.z>15)t.position.z-=195+Math.random()*10}
+  for(let i=traffic.length-1;i>=0;i--){const c=traffic[i];c.position.z+=speed*dt*.88;if(c.position.z>14){scene.remove(c);traffic.splice(i,1);continue}
+   if(Math.abs(c.position.z-player.position.z)<1.75&&Math.abs(c.position.x-player.position.x)<1.25){end();break}}
+  for(let i=coinMeshes.length-1;i>=0;i--){const c=coinMeshes[i];c.position.z+=speed*dt;c.rotation.y+=dt*3;if(c.position.z>13){scene.remove(c);coinMeshes.splice(i,1);continue}
+   if(Math.abs(c.position.z-player.position.z)<1.6&&Math.abs(c.position.x-player.position.x)<1.3){scene.remove(c);coinMeshes.splice(i,1);coins++;$('coins').textContent=coins;score+=50;toast()}}
+ }
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>
